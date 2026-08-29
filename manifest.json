@@ -15,7 +15,9 @@
     "https://clients5.google.com/*",
     "https://api.mymemory.translated.net/*",
     "https://api-free.deepl.com/*",
-    "https://api.deepl.com/*"
+    "https://api.deepl.com/*",
+    "https://api.github.com/*",
+    "https://github.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -50,6 +52,5 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  },
-  "update_url": "https://raw.githubusercontent.com/syrex1013/instatrans/master/updates.xml"
+  }
 }

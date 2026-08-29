@@ -88,33 +88,49 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 
 /**
- * Checks for extension updates via Chrome runtime.
+ * Checks for extension updates via GitHub releases API (since not in Chrome Web Store).
  */
 async function checkForUpdates() {
   const manifest = chrome.runtime.getManifest();
   const currentVersion = manifest.version;
   let updateAvailable = false;
   let latestVersion = currentVersion;
+  let downloadUrl = '';
 
   try {
-    if (chrome.runtime.requestUpdateCheck) {
-      const [status, details] = await new Promise((resolve) => {
-        chrome.runtime.requestUpdateCheck((st, det) => resolve([st, det]));
-      });
-      if (status === 'update_available' && details && details.version) {
-        updateAvailable = true;
-        latestVersion = details.version;
+    // Check GitHub releases for latest version
+    const response = await fetch('https://api.github.com/repos/syrex1013/instatrans/releases/latest');
+    if (response.ok) {
+      const release = await response.json();
+      if (release && release.tag_name && release.html_url) {
+        const latestTag = release.tag_name.replace(/^v/, '');
+        latestVersion = latestTag;
+        
+        // Simple version comparison (assumes semantic versioning)
+        const currentParts = currentVersion.split('.').map(Number);
+        const latestParts = latestVersion.split('.').map(Number);
+        
+        for (let i = 0; i < 3; i++) {
+          if (latestParts[i] > currentParts[i]) {
+            updateAvailable = true;
+            downloadUrl = release.html_url;
+            break;
+          } else if (latestParts[i] < currentParts[i]) {
+            break;
+          }
+        }
       }
     }
   } catch (e) {
-    // Non-critical in unpacked dev mode
+    console.warn('[Instagram Translator] GitHub update check failed:', e);
   }
 
   const updateInfo = {
     lastChecked: Date.now(),
     updateAvailable,
     currentVersion,
-    latestVersion
+    latestVersion,
+    downloadUrl
   };
 
   await chrome.storage.local.set({ updateInfo });
@@ -424,6 +440,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
     }
+    case 'CHECK_UPDATES': {
+      (async () => {
+        try {
+          const updateInfo = await checkForUpdates();
+          sendResponse({ success: true, updateInfo });
+        } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+    }
 
     case 'OPEN_OPTIONS': {
       if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
@@ -436,5 +463,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     default:
       break;
-  }
 });

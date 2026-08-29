@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     checkUpdateBtn.style.opacity = '0.5';
 
     try {
-      const response = await chrome.runtime.sendMessage({ type: 'CHECK_FOR_UPDATES' });
+      const response = await chrome.runtime.sendMessage({ type: 'CHECK_UPDATES' });
       if (response && response.updateInfo) {
         if (response.updateInfo.updateAvailable) {
           updateBanner.classList.add('visible');
@@ -195,16 +195,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Apply update
+  // Apply update - open GitHub release page
   applyUpdateBtn.addEventListener('click', () => {
     if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
       Analytics.trackEvent('apply_update_clicked');
     }
-    if (chrome.runtime.reload) {
-      chrome.runtime.reload();
-    } else {
-      window.location.reload();
-    }
+    chrome.storage.local.get(['updateInfo'], (result) => {
+      if (result.updateInfo && result.updateInfo.downloadUrl) {
+        chrome.tabs.create({ url: result.updateInfo.downloadUrl });
+      } else {
+        chrome.tabs.create({ url: 'https://github.com/syrex1013/instatrans/releases' });
+      }
+    });
   });
 
   // Open Options Page
