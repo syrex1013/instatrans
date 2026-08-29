@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram DM Translator - Settings</title>
+  <style>
+    :root {
+      --primary: #405DE6;
+      --primary-hover: #334ab7;
+      --gradient: linear-gradient(45deg, #405DE6, #5851DB, #833AB4, #C13584, #E1306C, #FD1D1D);
+      --bg: #FAFAFA;
+      --card-bg: #FFFFFF;
+      --text: #262626;
+      --text-secondary: #737373;
+      --border: #DBDBDB;
+      --success: #2e7d32;
+      --success-bg: #e8f5e9;
+      --error: #d32f2f;
+      --error-bg: #ffebee;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121212;
+        --card-bg: #1e1e1e;
+        --text: #f5f5f5;
+        --text-secondary: #a8a8a8;
+        --border: #333333;
+        --success-bg: #1b3320;
+        --error-bg: #3c1e1e;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 32px 16px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .logo-container {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: var(--gradient);
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(193, 53, 132, 0.3);
+    }
+
+    .logo-icon {
+      color: #fff;
+      font-size: 28px;
+      font-weight: bold;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .badge-free {
+      display: inline-block;
+      background: #e8f5e9;
+      color: #2e7d32;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .provider-select-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .provider-option {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .provider-option:hover {
+      border-color: var(--primary);
+    }
+
+    .provider-option.selected {
+      border-color: var(--primary);
+      background: rgba(64, 93, 230, 0.05);
+    }
+
+    .provider-option input {
+      margin-right: 12px;
+    }
+
+    .provider-details {
+      flex: 1;
+    }
+
+    .provider-name {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+    }
+
+    .provider-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group:last-child {
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      background: var(--card-bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(64, 93, 230, 0.2);
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .toggle-info {
+      flex: 1;
+      padding-right: 16px;
+    }
+
+    .toggle-label {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .toggle-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border);
+      transition: .3s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    .status-msg {
+      display: none;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-top: 14px;
+    }
+
+    .status-msg.success {
+      display: block;
+      background-color: var(--success-bg);
+      color: var(--success);
+      border: 1px solid var(--success);
+    }
+
+    .status-msg.error {
+      display: block;
+      background-color: var(--error-bg);
+      color: var(--error);
+      border: 1px solid var(--error);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .instructions-list {
+      padding-left: 20px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    .instructions-list li {
+      margin-bottom: 6px;
+    }
+
+    .instructions-list a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .instructions-list a:hover {
+      text-decoration: underline;
+    }
+
+    .footer-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo-container">
+        <span class="logo-icon">⇄</span>
+      </div>
+      <h1>Instagram DM Translator</h1>
+      <p class="subtitle">English ⇄ Polish instant translation for Instagram Direct Messages</p>
+    </div>
+
+    <!-- Provider Selection Card -->
+    <div class="card">
+      <div class="section-title">
+        <span>🌐 Translation Provider</span>
+      </div>
+
+      <div class="provider-select-group">
+        <label class="provider-option selected" id="optFree">
+          <input type="radio" name="provider" value="free" checked>
+          <div class="provider-details">
+            <div class="provider-name">
+              Free Engine (No API Key Required)
+              <span class="badge-free">Recommended</span>
+            </div>
+            <div class="provider-desc">Instant, unlimited translation powered by Google Translate & MyMemory fallback.</div>
+          </div>
+        </label>
+
+        <label class="provider-option" id="optDeepL">
+          <input type="radio" name="provider" value="deepl">
+          <div class="provider-details">
+            <div class="provider-name">DeepL API (Optional)</div>
+            <div class="provider-desc">Use your personal DeepL Free or Pro API key if preferred.</div>
+          </div>
+        </label>
+      </div>
+
+      <!-- DeepL API Key Input (collapsible / optional) -->
+      <div id="deeplKeySection" class="form-group" style="display: none;">
+        <label for="apiKey">DeepL API Key</label>
+        <div class="input-row">
+          <input type="password" id="apiKey" placeholder="e.g. 12345678-abcd-1234-abcd-1234567890ab:fx" autocomplete="off" spellcheck="false">
+          <button type="button" id="toggleKeyVisibility" class="btn btn-secondary" title="Show/Hide Key">👁️</button>
+        </div>
+        <div id="keyTierBadge" class="hint">Free API keys end with <code>:fx</code>.</div>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <button type="button" id="testKeyBtn" class="btn btn-secondary" style="width: 100%;">
+          ⚡ Test Live Translation
+        </button>
+      </div>
+
+      <div id="statusMessage" class="status-msg"></div>
+    </div>
+
+    <!-- Preferences Card -->
+    <div class="card">
+      <div class="section-title">
+        <span>⚙️ Translation Preferences</span>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-label">Enable Translation Extension</div>
+          <div class="toggle-desc">Master switch for Instagram DM translation features</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="extensionEnabled" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-label">Translate Incoming English Messages</div>
+          <div class="toggle-desc">Automatically adds Polish translations below English chat bubbles</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="autoIncoming" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-label">Translate Outgoing Polish Messages</div>
+          <div class="toggle-desc">Translates Polish text to English when sending direct messages</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="autoOutgoing" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- How It Works Card -->
+    <div class="card">
+      <div class="section-title">
+        <span>📖 How to Use</span>
+      </div>
+      <ol class="instructions-list">
+        <li><strong>No setup required!</strong> The extension works automatically with the Free translation engine.</li>
+        <li>Open Instagram Direct Messages (<a href="https://www.instagram.com/direct/t/" target="_blank" rel="noopener">instagram.com/direct/t/</a>).</li>
+        <li>Incoming messages in English will display Polish translations below them.</li>
+        <li>Type your response in Polish in the message box, press <strong>Enter</strong> or click <strong>Send</strong>, and it will be translated to English before sending.</li>
+        <li>Use the floating <strong>⇄ PL⇄EN</strong> toggle button near the chat input to toggle translation anytime.</li>
+      </ol>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="footer-actions">
+      <button type="button" id="saveBtn" class="btn btn-primary" style="padding: 12px 24px; font-size: 15px;">
+        💾 Save Settings
+      </button>
+    </div>
+  </div>
+
+  <script src="analytics.js"></script>
+  <script src="translator.js"></script>
+  <script src="options.js"></script>
+</html>
