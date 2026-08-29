@@ -36,7 +36,7 @@
   let cachedInput = null;
   let cachedToggleBtn = null;
 
-  const processedElements = new WeakSet();
+  let processedElements = new WeakSet();
   const inFlightTranslations = new Set();
   let lastScrollY = 0;
   let scrollTimeout = null;
@@ -873,15 +873,21 @@
         currentUrl = newUrl;
         cachedInput = null;
         cachedToggleBtn = null;
-        
-        // Clear processed elements to re-translate new conversation
+
+        // Reset tracking so newly loaded conversation messages are scanned
         processedElements = new WeakSet();
         inFlightTranslations.clear();
-        
+        document.querySelectorAll('[data-ig-translated]').forEach((el) => {
+          delete el.dataset.igTranslated;
+        });
+        document.querySelectorAll('.ig-translator-message-box').forEach((el) => el.remove());
+
         if (isInstagramDMPage()) {
           setTimeout(() => {
             injectToggleButton();
             scheduleMessageScan(0);
+            scheduleMessageScan(300);
+            scheduleMessageScan(800);
           }, 100);
         }
       }
