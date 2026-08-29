@@ -24,9 +24,10 @@ from pathlib import Path
 import re
 version = "$VERSION"
 xml = Path('updates.xml').read_text()
-xml = re.sub(r"version='[^']+'", f"version='{version}'", xml)
+# Only rewrite the updatecheck version attribute, never the XML declaration.
+xml = re.sub(r"(<updatecheck\b[^>]*\bversion=')([^']+)(')", rf"\g<1>{version}\3", xml)
 xml = re.sub(r"/download/v[^/]+/", f"/download/v{version}/", xml)
-xml = re.sub(r"instagram-dm-translator-v[^']+\.crx", f"instagram-dm-translator-v{version}.crx", xml)
+xml = re.sub(r"instagram-dm-translator-v[0-9.]+\.crx", f"instagram-dm-translator-v{version}.crx", xml)
 Path('updates.xml').write_text(xml)
 manifest = Path('manifest.json')
 import json
