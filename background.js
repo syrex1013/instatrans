@@ -67,13 +67,15 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     if (Object.keys(toSet).length > 0) {
       await chrome.storage.local.set(toSet);
     }
-
     // Set periodic update check alarm (every 6 hours)
     if (chrome.alarms && chrome.alarms.create) {
       chrome.alarms.create('checkExtensionUpdatesAlarm', {
         periodInMinutes: 360
       });
     }
+
+    // Initial update check on install/update
+    checkForUpdates();
 
     if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
       if (details.reason === 'install') {
