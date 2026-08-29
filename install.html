@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram DM Translator - Installation</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 600px;
+      width: 100%;
+      padding: 40px;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 28px;
+    }
+    .version {
+      background: #f0f0f0;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 14px;
+      color: #666;
+      display: inline-block;
+      margin-bottom: 30px;
+    }
+    .features {
+      list-style: none;
+      margin: 30px 0;
+    }
+    .features li {
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .features li:last-child {
+      border-bottom: none;
+    }
+    .features li::before {
+      content: "✓";
+      background: #667eea;
+      color: white;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .download-btn {
+      display: block;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      text-decoration: none;
+      padding: 16px 32px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 18px;
+      text-align: center;
+      margin: 30px 0;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .download-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+    }
+    .instructions {
+      background: #f8f9fa;
+      padding: 20px;
+      border-radius: 12px;
+      margin: 20px 0;
+    }
+    .instructions h3 {
+      color: #333;
+      margin-bottom: 15px;
+      font-size: 18px;
+    }
+    .instructions ol {
+      margin-left: 20px;
+      color: #555;
+      line-height: 1.6;
+    }
+    .instructions li {
+      margin-bottom: 10px;
+    }
+    .instructions code {
+      background: #e9ecef;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 14px;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      color: #999;
+      font-size: 14px;
+    }
+    .footer a {
+      color: #667eea;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Instagram DM Translator</h1>
+    <div class="version">Version 1.2.1</div>
+    
+    <p style="color: #666; line-height: 1.6;">
+      Real-time automatic translation for Instagram direct messages between English and Polish with live statistics and zero configuration.
+    </p>
+
+    <ul class="features">
+      <li>Real-time Polish-English translation for Instagram DMs</li>
+      <li>Optimized Google Translate engine (32-80ms latency)</li>
+      <li>Persistent translation caching across page refreshes</li>
+      <li>Scroll detection for virtualized message lists</li>
+      <li>Conversation change handling</li>
+      <li>DeepL conversational Polish tuning</li>
+      <li>GA4 analytics integration</li>
+      <li>Dark theme popup with live statistics</li>
+    </ul>
+
+    <a href="https://github.com/syrex1013/instatrans/releases/download/v1.2.1/instagram-dm-translator-v1.2.0.zip" class="download-btn">
+      Download Extension
+    </a>
+
+    <div class="instructions">
+      <h3>Installation Instructions</h3>
+      <ol>
+        <li>Download the extension ZIP file above</li>
+        <li>Open Chrome and navigate to <code>chrome://extensions/</code></li>
+        <li>Enable "Developer mode" in the top right corner</li>
+        <li>Click "Load unpacked" and select the downloaded ZIP file</li>
+        <li>The extension is now installed and ready to use!</li>
+      </ol>
+    </div>
+
+    <div class="instructions">
+      <h3>Auto-Update</h3>
+      <p style="color: #555; line-height: 1.6;">
+        The extension automatically checks for updates every 6 hours via GitHub releases. 
+        When a new version is available, click the ⚡ button in the extension popup to download and install the update.
+      </p>
+    </div>
+
+    <div class="footer">
+      <a href="https://github.com/syrex1013/instatrans" target="_blank">View on GitHub</a>
+    </div>
+  </div>
+</body>
+</html>
