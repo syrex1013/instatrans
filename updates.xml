@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<gupdate xmlns='http://www.google.com/update2/xml' app='id=YOUR_EXTENSION_ID_HERE'>
+  <updatecheck codebase='https://github.com/syrex1013/instatrans/releases/download/v1.2.1/instagram-dm-translator-v1.2.0.zip' version='1.2.1' />
+</gupdate>
