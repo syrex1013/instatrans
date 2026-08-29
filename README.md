@@ -11,6 +11,7 @@ Real-time Polish ⇄ English translation for Instagram Direct Messages.
 - Incoming English messages → Polish subtitles under chat bubbles
 - Outgoing Polish messages → English rewrite before send
 - Free Google Translate engine + optional DeepL
+- Free LanguageTool grammar/spelling fix after translation
 - Persistent translation cache (survives refresh)
 - Live stats in popup
 - GitHub-based auto-update (auto-download + Chrome auto-install for CRX installs)

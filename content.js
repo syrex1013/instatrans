@@ -22,7 +22,8 @@
     deeplApiKey: '',
     enabled: true,
     autoTranslateIncoming: true,
-    autoTranslateOutgoing: true
+    autoTranslateOutgoing: true,
+    grammarFixEnabled: true
   };
 
   let isPerformingAutoTranslation = false;
@@ -69,7 +70,8 @@
           'deeplApiKey',
           'enabled',
           'autoTranslateIncoming',
-          'autoTranslateOutgoing'
+          'autoTranslateOutgoing',
+          'grammarFixEnabled'
         ]);
 
         settings = {
@@ -77,7 +79,8 @@
           deeplApiKey: stored.deeplApiKey || '',
           enabled: stored.enabled !== undefined ? stored.enabled : true,
           autoTranslateIncoming: stored.autoTranslateIncoming !== undefined ? stored.autoTranslateIncoming : true,
-          autoTranslateOutgoing: stored.autoTranslateOutgoing !== undefined ? stored.autoTranslateOutgoing : true
+          autoTranslateOutgoing: stored.autoTranslateOutgoing !== undefined ? stored.autoTranslateOutgoing : true,
+          grammarFixEnabled: stored.grammarFixEnabled !== undefined ? stored.grammarFixEnabled : true
         };
       }
     } catch (err) {
@@ -105,6 +108,9 @@
         }
         if (changes.autoTranslateOutgoing !== undefined) {
           settings.autoTranslateOutgoing = changes.autoTranslateOutgoing.newValue;
+        }
+        if (changes.grammarFixEnabled !== undefined) {
+          settings.grammarFixEnabled = changes.grammarFixEnabled.newValue;
         }
       }
     });
@@ -204,6 +210,7 @@
           targetLang,
           provider: settings.provider,
           apiKey: settings.deeplApiKey,
+          grammarFixEnabled: settings.grammarFixEnabled !== undefined ? settings.grammarFixEnabled : true,
           isOutgoing: !!isOutgoing
         });
 
@@ -218,7 +225,10 @@
     // 2. Local fallback if extension runtime message port is temporarily disconnected
     if (typeof Translator !== 'undefined' && Translator.translate) {
       try {
-        const result = await Translator.translate(text, sourceLang, targetLang, settings.deeplApiKey, settings.provider);
+        const grammarOn = settings.grammarFixEnabled !== undefined ? settings.grammarFixEnabled : true;
+        const result = Translator.translateAndFix
+          ? await Translator.translateAndFix(text, sourceLang, targetLang, settings.deeplApiKey, settings.provider, grammarOn)
+          : await Translator.translate(text, sourceLang, targetLang, settings.deeplApiKey, settings.provider);
         if (result) return result;
       } catch (err) {
         console.error('[Instagram DM Translator] In-page translation error:', err);

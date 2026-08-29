@@ -180,12 +180,26 @@ async function runTests() {
 
   assert(Translator.translationCache.size > 0, 'Translations are stored in cache');
 
+  assert(typeof Translator.fixGrammar === 'function', 'Translator exports fixGrammar');
+  assert(Translator.toLanguageToolCode('EN') === 'en-US', 'LanguageTool EN locale mapping');
+  assert(Translator.toLanguageToolCode('PL') === 'pl-PL', 'LanguageTool PL locale mapping');
+  const grammarFixed = await Translator.fixGrammar('She go to school yesterday.', 'EN');
+  assert(typeof grammarFixed === 'string' && grammarFixed.toLowerCase().includes('goes'), 'LanguageTool fixes grammar: ' + grammarFixed);
+  console.log('✓ PASSED: Free LanguageTool grammar fix works');
+
   console.log(`\n${cyan}=== 7. Testing Options UI & Styles ===${reset}`);
   const optionsHtml = fs.readFileSync(path.resolve(process.cwd(), 'options.html'), 'utf8');
   assert(optionsHtml.includes('name="provider"'), 'options.html includes provider radio buttons');
   assert(optionsHtml.includes('id="optFree"'), 'options.html includes free provider option');
   assert(optionsHtml.includes('id="optDeepL"'), 'options.html includes DeepL provider option');
   assert(optionsHtml.includes('id="testKeyBtn"'), 'options.html contains testKeyBtn');
+  assert(optionsHtml.includes('grammarFixEnabled'), 'options.html includes grammar fix toggle');
+
+  const popupHtmlGrammar = fs.readFileSync(path.resolve(process.cwd(), 'popup.html'), 'utf8');
+  assert(popupHtmlGrammar.includes('grammarToggle'), 'popup.html includes grammar toggle');
+
+  const manifestGrammar = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'manifest.json'), 'utf8'));
+  assert(manifestGrammar.host_permissions.some(h => h.includes('api.languagetool.org')), 'Manifest includes LanguageTool host permission');
 
   console.log(`\n${green}✓ All ${passedTests}/${totalTests} tests passed successfully!${reset}`);
 }

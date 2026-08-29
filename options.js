@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const extensionEnabledCheckbox = document.getElementById('extensionEnabled');
   const autoIncomingCheckbox = document.getElementById('autoIncoming');
   const autoOutgoingCheckbox = document.getElementById('autoOutgoing');
+  const grammarFixCheckbox = document.getElementById('grammarFixEnabled');
   const saveBtn = document.getElementById('saveBtn');
   const statusMessage = document.getElementById('statusMessage');
 
@@ -30,7 +31,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       'deeplApiKey',
       'enabled',
       'autoTranslateIncoming',
-      'autoTranslateOutgoing'
+      'autoTranslateOutgoing',
+      'grammarFixEnabled'
     ]);
 
     const currentProvider = settings.provider || 'free';
@@ -44,6 +46,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     extensionEnabledCheckbox.checked = settings.enabled !== undefined ? settings.enabled : true;
     autoIncomingCheckbox.checked = settings.autoTranslateIncoming !== undefined ? settings.autoTranslateIncoming : true;
     autoOutgoingCheckbox.checked = settings.autoTranslateOutgoing !== undefined ? settings.autoTranslateOutgoing : true;
+    grammarFixCheckbox.checked = settings.grammarFixEnabled !== undefined ? settings.grammarFixEnabled : true;
   } catch (error) {
     console.error('[Instagram Translator] Error loading settings:', error);
     showStatus('Failed to load settings from storage.', 'error');
@@ -170,6 +173,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const enabled = extensionEnabledCheckbox.checked;
     const autoTranslateIncoming = autoIncomingCheckbox.checked;
     const autoTranslateOutgoing = autoOutgoingCheckbox.checked;
+    const grammarFixEnabled = grammarFixCheckbox.checked;
 
     saveBtn.disabled = true;
     saveBtn.textContent = 'Saving...';
@@ -184,7 +188,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         deeplApiKey: key,
         enabled,
         autoTranslateIncoming,
-        autoTranslateOutgoing
+        autoTranslateOutgoing,
+        grammarFixEnabled
       });
 
       showStatus('✓ Settings saved successfully!', 'success');

@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS = {
   enabled: true,
   autoTranslateIncoming: true,
   autoTranslateOutgoing: true,
+  grammarFixEnabled: true,
   autoUpdateEnabled: true
 };
 
@@ -501,6 +502,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const { text, sourceLang, targetLang, isOutgoing = false, skipStats = false } = message;
           let provider = message.provider;
           let apiKey = message.apiKey;
+          let grammarFixEnabled = message.grammarFixEnabled;
 
           const cleanText = text ? text.trim() : '';
           if (!cleanText) {
@@ -510,7 +512,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
           const sl = sourceLang ? sourceLang.toUpperCase() : 'AUTO';
           const tl = targetLang ? targetLang.toUpperCase() : 'PL';
-          const cacheKey = `${sl}->${tl}:${cleanText}`;
+
+          const stored = await chrome.storage.local.get(['provider', 'deeplApiKey', 'grammarFixEnabled']);
+          provider = provider || stored.provider || 'free';
+          apiKey = apiKey || stored.deeplApiKey || '';
+          if (grammarFixEnabled === undefined) {
+            grammarFixEnabled = stored.grammarFixEnabled !== undefined ? stored.grammarFixEnabled : true;
+          }
+
+          const cacheKey = `${sl}->${tl}:g${grammarFixEnabled ? 1 : 0}:${cleanText}`;
 
           // 1. Check persistent storage cache for instant 0ms restoration
           const cached = await getPersistentTranslation(cacheKey);
@@ -521,12 +531,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
               fromCache: true
             });
             return;
-          }
-
-          if (!provider || !apiKey) {
-            const stored = await chrome.storage.local.get(['provider', 'deeplApiKey']);
-            provider = provider || stored.provider || 'free';
-            apiKey = apiKey || stored.deeplApiKey || '';
           }
 
           const translator = (typeof Translator !== 'undefined') ? Translator : (self.Translator || globalThis.Translator);
@@ -540,12 +544,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             return;
           }
 
-          // Execute translation in privileged background extension context
-          const result = await translator.translate(cleanText, sourceLang, targetLang, apiKey, provider);
+          // Translate, then optionally grammar-fix with free LanguageTool
+          let result;
+          if (typeof translator.translateAndFix === 'function') {
+            result = await translator.translateAndFix(cleanText, sourceLang, targetLang, apiKey, provider, grammarFixEnabled);
+          } else {
+            result = await translator.translate(cleanText, sourceLang, targetLang, apiKey, provider);
+            if (result && grammarFixEnabled && typeof translator.fixGrammar === 'function') {
+              result = await translator.fixGrammar(result, targetLang || 'EN');
+            }
+          }
           const durationMs = Date.now() - startTime;
-          
+
           if (result !== null && typeof result === 'string' && result.trim().length > 0) {
-            // Save to persistent storage cache
             await setPersistentTranslation(cacheKey, result.trim());
 
             if (!skipStats) {
@@ -558,6 +569,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 words: words,
                 chars: cleanText.length,
                 provider: provider,
+                grammar_fix: !!grammarFixEnabled,
                 source_lang: sourceLang || 'auto',
                 target_lang: targetLang,
                 duration_ms: durationMs
@@ -566,7 +578,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
             sendResponse({
               success: true,
-              translatedText: result.trim()
+              translatedText: result.trim(),
+              grammarFixed: !!grammarFixEnabled
             });
           } else {
             if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
@@ -587,21 +600,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } catch (err) {
           if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
             Analytics.trackEvent('translation_error', {
-              error_type: 'EXCEPTION',
-              message: err.message
+              error_type: err && err.name ? err.name : 'EXCEPTION',
+              error_message: err && err.message ? err.message : String(err)
             });
           }
-
           sendResponse({
             success: false,
             translatedText: null,
             error: 'EXCEPTION',
-            message: err.message
+            message: err && err.message ? err.message : String(err)
           });
         }
       })();
       return true;
     }
+
     case 'CHECK_UPDATES':
     case 'CHECK_FOR_UPDATES': {
       (async () => {

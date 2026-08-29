@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const masterToggle = document.getElementById('masterToggle');
   const incomingToggle = document.getElementById('incomingToggle');
   const outgoingToggle = document.getElementById('outgoingToggle');
+  const grammarToggle = document.getElementById('grammarToggle');
   const statusDot = document.getElementById('statusDot');
   const statusText = document.getElementById('statusText');
   const tabStatusText = document.getElementById('tabStatusText');
@@ -58,6 +59,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     incomingToggle.checked = settings.autoTranslateIncoming !== undefined ? settings.autoTranslateIncoming : true;
     outgoingToggle.checked = settings.autoTranslateOutgoing !== undefined ? settings.autoTranslateOutgoing : true;
+    if (grammarToggle) {
+      grammarToggle.checked = settings.grammarFixEnabled !== undefined ? settings.grammarFixEnabled : true;
+    }
 
     // Stats
     const stats = settings.stats || {};
@@ -100,6 +104,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       'enabled',
       'autoTranslateIncoming',
       'autoTranslateOutgoing',
+      'grammarFixEnabled',
       'provider',
       'deeplApiKey',
       'stats',
@@ -171,6 +176,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       Analytics.trackEvent('outgoing_toggle', { enabled });
     }
   });
+
+  if (grammarToggle) {
+    grammarToggle.addEventListener('change', async () => {
+      const enabled = grammarToggle.checked;
+      await chrome.storage.local.set({ grammarFixEnabled: enabled });
+      if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
+        Analytics.trackEvent('grammar_fix_toggle', { enabled });
+      }
+    });
+  }
 
   // Show banner if update already known
   try {

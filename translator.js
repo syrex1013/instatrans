@@ -271,6 +271,102 @@ async function translate(text, sourceLang, targetLang, apiKey = '', provider = '
   return await translateFree(text, sourceLang, targetLang);
 }
 
+/**
+ * Maps extension language codes to LanguageTool locales.
+ */
+function toLanguageToolCode(lang) {
+  const normalized = String(lang || 'en').toUpperCase();
+  if (normalized.startsWith('PL')) return 'pl-PL';
+  if (normalized.startsWith('EN')) return 'en-US';
+  return 'en-US';
+}
+
+/**
+ * Applies LanguageTool replacements from end → start to keep offsets valid.
+ */
+function applyGrammarReplacements(text, matches) {
+  if (!text || !Array.isArray(matches) || matches.length === 0) return text;
+
+  const sorted = [...matches]
+    .filter((m) => m && typeof m.offset === 'number' && typeof m.length === 'number')
+    .filter((m) => Array.isArray(m.replacements) && m.replacements.length > 0 && m.replacements[0].value != null)
+    .sort((a, b) => b.offset - a.offset);
+
+  let result = text;
+  for (const match of sorted) {
+    const replacement = match.replacements[0].value;
+    const start = match.offset;
+    const end = match.offset + match.length;
+    if (start < 0 || end > result.length || start > end) continue;
+    result = result.slice(0, start) + replacement + result.slice(end);
+  }
+  return result;
+}
+
+/**
+ * Free grammar correction via LanguageTool public API (no API key).
+ * Gracefully returns original text on rate-limit / network failures.
+ *
+ * @param {string} text
+ * @param {string} language 'EN' | 'PL' | LanguageTool locale
+ * @returns {Promise<string>}
+ */
+async function fixGrammar(text, language = 'EN') {
+  if (!text || typeof text !== 'string') return text || '';
+  const cleanText = normalizeForTranslation(text);
+  if (!cleanText || cleanText.length < 3) return cleanText;
+  // Public endpoint soft-limits long payloads; chat messages are short anyway.
+  if (cleanText.length > 1500) return cleanText;
+
+  const lang = toLanguageToolCode(language);
+  const cacheKey = `grammar:${lang}:${cleanText}`;
+  if (memoryCache.has(cacheKey)) {
+    return memoryCache.get(cacheKey);
+  }
+
+  try {
+    const body = new URLSearchParams({
+      text: cleanText,
+      language: lang,
+      enabledOnly: 'false'
+    });
+
+    const response = await fetch('https://api.languagetool.org/v2/check', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json'
+      },
+      body
+    });
+
+    if (!response.ok) {
+      console.warn(`[Instagram Translator] LanguageTool HTTP ${response.status}`);
+      return cleanText;
+    }
+
+    const data = await response.json();
+    const fixed = applyGrammarReplacements(cleanText, data && data.matches ? data.matches : []);
+    const result = (fixed && fixed.trim()) ? fixed.trim() : cleanText;
+    evictOldestCacheEntries();
+    memoryCache.set(cacheKey, result);
+    return result;
+  } catch (err) {
+    console.warn('[Instagram Translator] LanguageTool grammar fix failed:', err);
+    return cleanText;
+  }
+}
+
+/**
+ * Translate, then optionally polish grammar with free LanguageTool.
+ */
+async function translateAndFix(text, sourceLang, targetLang, apiKey = '', provider = 'free', grammarFixEnabled = true) {
+  const translated = await translate(text, sourceLang, targetLang, apiKey, provider);
+  if (!translated) return translated;
+  if (!grammarFixEnabled) return translated;
+  return await fixGrammar(translated, targetLang || 'EN');
+}
+
 function clearTranslationCache() {
   memoryCache.clear();
 }
@@ -279,6 +375,9 @@ const Translator = {
   translate,
   translateFree,
   translateDeepL,
+  fixGrammar,
+  translateAndFix,
+  toLanguageToolCode,
   isPolish,
   isEnglish,
   getDeepLEndpoint,
