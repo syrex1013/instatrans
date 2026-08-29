@@ -65,7 +65,7 @@ Configure provider/API key from the extension popup → Settings.
 node test/run-all-tests.js
 
 # pack release zip + crx (requires local .keys/extension.pem)
-./scripts/pack-release.sh 1.2.3
+./scripts/pack-release.sh 1.2.4
 ```
 
 ## Permissions

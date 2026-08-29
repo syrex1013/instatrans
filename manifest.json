@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Instagram DM Translator",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Real-time automatic translation for Instagram direct messages between English and Polish with live statistics and zero configuration.",
   "permissions": [
     "activeTab",
@@ -22,7 +22,8 @@
     "https://api.github.com/*",
     "https://github.com/*",
     "https://objects.githubusercontent.com/*",
-    "https://raw.githubusercontent.com/*"
+    "https://raw.githubusercontent.com/*",
+    "https://release-assets.githubusercontent.com/*"
   ],
   "background": {
     "service_worker": "background.js"
