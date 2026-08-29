@@ -172,7 +172,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Check for updates
+  // Show banner if update already known
+  try {
+    const stored = await chrome.storage.local.get(['updateInfo', 'updateDownload']);
+    if (stored.updateInfo && stored.updateInfo.updateAvailable) {
+      updateBanner.classList.add('visible');
+      updateVersionText.textContent = `v${stored.updateInfo.latestVersion}`;
+      if (stored.updateDownload && stored.updateDownload.state === 'complete') {
+        applyUpdateBtn.textContent = 'Install';
+      }
+    }
+  } catch (e) {}
+
+  // Check for updates (also triggers auto-download)
   checkUpdateBtn.addEventListener('click', async () => {
     checkUpdateBtn.disabled = true;
     checkUpdateBtn.style.opacity = '0.5';
@@ -183,6 +195,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (response.updateInfo.updateAvailable) {
           updateBanner.classList.add('visible');
           updateVersionText.textContent = `v${response.updateInfo.latestVersion}`;
+          applyUpdateBtn.textContent = 'Install';
+          alert(`Update v${response.updateInfo.latestVersion} found and download started.`);
         } else {
           alert(`You are using the latest version (v${response.updateInfo.currentVersion}).`);
         }
@@ -195,18 +209,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Apply update - open GitHub release page
-  applyUpdateBtn.addEventListener('click', () => {
+  // Apply/install update: auto-download from GitHub and open package for install
+  applyUpdateBtn.addEventListener('click', async () => {
     if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
       Analytics.trackEvent('apply_update_clicked');
     }
-    chrome.storage.local.get(['updateInfo'], (result) => {
-      if (result.updateInfo && result.updateInfo.downloadUrl) {
-        chrome.tabs.create({ url: result.updateInfo.downloadUrl });
-      } else {
-        chrome.tabs.create({ url: 'https://github.com/syrex1013/instatrans/releases' });
+    applyUpdateBtn.disabled = true;
+    applyUpdateBtn.textContent = 'Downloading…';
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'APPLY_UPDATE' });
+      if (response && response.upToDate) {
+        alert('You are already on the latest version.');
+        updateBanner.classList.remove('visible');
+        return;
       }
-    });
+      if (response && response.success) {
+        const assetType = response.updateInfo && response.updateInfo.assetType;
+        if (assetType === 'crx') {
+          applyUpdateBtn.textContent = 'Installing…';
+          alert('Update package downloaded. Confirm the Chrome install prompt (or open the .crx from Downloads/InstaTrans).');
+        } else {
+          applyUpdateBtn.textContent = 'Reload';
+          alert('ZIP downloaded to Downloads/InstaTrans. Extract over your extension folder, then click Reload on chrome://extensions.');
+          chrome.tabs.create({ url: 'chrome://extensions' });
+        }
+      } else {
+        alert('Update download failed. Opening GitHub releases…');
+        chrome.tabs.create({ url: 'https://github.com/syrex1013/instatrans/releases/latest' });
+      }
+    } catch (e) {
+      console.warn('Apply update error:', e);
+      chrome.tabs.create({ url: 'https://github.com/syrex1013/instatrans/releases/latest' });
+    } finally {
+      applyUpdateBtn.disabled = false;
+      applyUpdateBtn.textContent = 'Install';
+    }
   });
 
   // Open Options Page

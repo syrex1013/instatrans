@@ -90,37 +90,126 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 
 /**
- * Checks for extension updates via GitHub releases API (since not in Chrome Web Store).
+ * Semantic version compare: 1 if a>b, -1 if a<b, 0 if equal.
  */
-async function checkForUpdates() {
+function compareVersions(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+/**
+ * Pick best GitHub release asset for auto-download/auto-install.
+ * Prefer signed .crx (Chrome can install/update), fallback to .zip.
+ */
+function pickReleaseAsset(release) {
+  const assets = Array.isArray(release && release.assets) ? release.assets : [];
+  const crx = assets.find((a) => /\.crx$/i.test(a.name || '') && a.browser_download_url);
+  if (crx) {
+    return {
+      downloadUrl: crx.browser_download_url,
+      assetName: crx.name,
+      assetType: 'crx',
+      releaseUrl: release.html_url || ''
+    };
+  }
+  const zip = assets.find((a) => /\.zip$/i.test(a.name || '') && a.browser_download_url);
+  if (zip) {
+    return {
+      downloadUrl: zip.browser_download_url,
+      assetName: zip.name,
+      assetType: 'zip',
+      releaseUrl: release.html_url || ''
+    };
+  }
+  return {
+    downloadUrl: release && release.html_url ? release.html_url : '',
+    assetName: '',
+    assetType: 'page',
+    releaseUrl: release && release.html_url ? release.html_url : ''
+  };
+}
+
+/**
+ * Auto-download update package from GitHub Releases.
+ */
+async function downloadUpdatePackage(updateInfo, { force = false } = {}) {
+  if (!updateInfo || !updateInfo.downloadUrl || updateInfo.assetType === 'page') {
+    return { success: false, error: 'NO_DOWNLOAD_URL' };
+  }
+
+  const existing = await chrome.storage.local.get(['updateDownload']);
+  if (!force && existing.updateDownload && existing.updateDownload.version === updateInfo.latestVersion && existing.updateDownload.state === 'complete') {
+    return { success: true, alreadyDownloaded: true, downloadId: existing.updateDownload.downloadId };
+  }
+
+  if (!chrome.downloads || !chrome.downloads.download) {
+    return { success: false, error: 'DOWNLOADS_API_UNAVAILABLE' };
+  }
+
+  const filename = updateInfo.assetName || `instagram-dm-translator-v${updateInfo.latestVersion}.${updateInfo.assetType || 'zip'}`;
+
+  const downloadId = await chrome.downloads.download({
+    url: updateInfo.downloadUrl,
+    filename: `InstaTrans/${filename}`,
+    conflictAction: 'overwrite',
+    saveAs: false
+  });
+
+  const updateDownload = {
+    downloadId,
+    version: updateInfo.latestVersion,
+    assetType: updateInfo.assetType,
+    filename,
+    state: 'in_progress',
+    startedAt: Date.now()
+  };
+  await chrome.storage.local.set({ updateDownload });
+
+  if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
+    Analytics.trackEvent('update_download_started', {
+      version: updateInfo.latestVersion,
+      asset_type: updateInfo.assetType
+    });
+  }
+
+  return { success: true, downloadId };
+}
+
+/**
+ * Checks for extension updates via GitHub releases API and auto-downloads when available.
+ * CRX installs also use Chrome's built-in update_url auto-install path.
+ */
+async function checkForUpdates({ autoDownload = true } = {}) {
   const manifest = chrome.runtime.getManifest();
   const currentVersion = manifest.version;
   let updateAvailable = false;
   let latestVersion = currentVersion;
   let downloadUrl = '';
+  let assetName = '';
+  let assetType = 'page';
+  let releaseUrl = 'https://github.com/syrex1013/instatrans/releases/latest';
 
   try {
-    // Check GitHub releases for latest version
-    const response = await fetch('https://api.github.com/repos/syrex1013/instatrans/releases/latest');
+    const response = await fetch('https://api.github.com/repos/syrex1013/instatrans/releases/latest', {
+      headers: { 'Accept': 'application/vnd.github+json' }
+    });
     if (response.ok) {
       const release = await response.json();
-      if (release && release.tag_name && release.html_url) {
-        const latestTag = release.tag_name.replace(/^v/, '');
-        latestVersion = latestTag;
-        
-        // Simple version comparison (assumes semantic versioning)
-        const currentParts = currentVersion.split('.').map(Number);
-        const latestParts = latestVersion.split('.').map(Number);
-        
-        for (let i = 0; i < 3; i++) {
-          if (latestParts[i] > currentParts[i]) {
-            updateAvailable = true;
-            downloadUrl = release.html_url;
-            break;
-          } else if (latestParts[i] < currentParts[i]) {
-            break;
-          }
-        }
+      if (release && release.tag_name) {
+        latestVersion = String(release.tag_name).replace(/^v/i, '');
+        const asset = pickReleaseAsset(release);
+        downloadUrl = asset.downloadUrl;
+        assetName = asset.assetName;
+        assetType = asset.assetType;
+        releaseUrl = asset.releaseUrl || releaseUrl;
+        updateAvailable = compareVersions(latestVersion, currentVersion) > 0;
       }
     }
   } catch (e) {
@@ -132,16 +221,37 @@ async function checkForUpdates() {
     updateAvailable,
     currentVersion,
     latestVersion,
-    downloadUrl
+    downloadUrl,
+    assetName,
+    assetType,
+    releaseUrl
   };
 
   await chrome.storage.local.set({ updateInfo });
+
+  if (updateAvailable && autoDownload && downloadUrl && assetType !== 'page') {
+    try {
+      await downloadUpdatePackage(updateInfo);
+    } catch (e) {
+      console.warn('[Instagram Translator] Auto-download failed:', e);
+    }
+  }
+
+  // Also ask Chrome's built-in updater (works for CRX installs with update_url)
+  try {
+    if (chrome.runtime.requestUpdateCheck) {
+      chrome.runtime.requestUpdateCheck(() => {});
+    }
+  } catch (e) {
+    // ignore in unpacked mode
+  }
 
   if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
     Analytics.trackEvent('check_for_updates', {
       update_available: updateAvailable,
       current_version: currentVersion,
-      latest_version: latestVersion
+      latest_version: latestVersion,
+      asset_type: assetType
     });
   }
 
@@ -153,6 +263,56 @@ if (chrome.alarms && chrome.alarms.onAlarm) {
     if (alarm.name === 'checkExtensionUpdatesAlarm') {
       checkForUpdates();
     }
+  });
+}
+
+if (chrome.downloads && chrome.downloads.onChanged) {
+  chrome.downloads.onChanged.addListener(async (delta) => {
+    try {
+      const stored = await chrome.storage.local.get(['updateDownload', 'updateInfo']);
+      if (!stored.updateDownload || stored.updateDownload.downloadId !== delta.id) return;
+
+      const patch = { ...stored.updateDownload };
+      if (delta.state) {
+        patch.state = delta.state.current;
+      }
+      if (delta.filename && delta.filename.current) {
+        patch.filename = delta.filename.current;
+      }
+      if (delta.state && delta.state.current === 'complete') {
+        patch.completedAt = Date.now();
+        if (typeof Analytics !== 'undefined' && Analytics.trackEvent) {
+          Analytics.trackEvent('update_download_complete', {
+            version: patch.version,
+            asset_type: patch.assetType
+          });
+        }
+        // For CRX packages, open the file so Chrome can install/replace the extension.
+        if (patch.assetType === 'crx' && chrome.downloads.open) {
+          try { chrome.downloads.open(delta.id); } catch (e) {}
+        }
+        if (chrome.notifications && chrome.notifications.create) {
+          chrome.notifications.create(`instatrans-update-${patch.version}`, {
+            type: 'basic',
+            iconUrl: 'icons/icon128.png',
+            title: 'Instagram DM Translator update ready',
+            message: patch.assetType === 'crx'
+              ? `v${patch.version} downloaded. Confirm install in Chrome.`
+              : `v${patch.version} ZIP downloaded. Extract over the extension folder, then click Reload.`
+          });
+        }
+      }
+      await chrome.storage.local.set({ updateDownload: patch });
+    } catch (e) {
+      console.warn('[Instagram Translator] download state sync failed:', e);
+    }
+  });
+}
+
+if (chrome.runtime && chrome.runtime.onUpdateAvailable) {
+  chrome.runtime.onUpdateAvailable.addListener((details) => {
+    console.log('[Instagram Translator] Chrome update available, reloading into', details && details.version);
+    chrome.runtime.reload();
   });
 }
 
@@ -442,11 +602,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
     }
-    case 'CHECK_UPDATES': {
+    case 'CHECK_UPDATES':
+    case 'CHECK_FOR_UPDATES': {
       (async () => {
         try {
-          const updateInfo = await checkForUpdates();
+          const updateInfo = await checkForUpdates({ autoDownload: true });
           sendResponse({ success: true, updateInfo });
+        } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+    }
+
+    case 'DOWNLOAD_UPDATE':
+    case 'APPLY_UPDATE': {
+      (async () => {
+        try {
+          let updateInfo = (await chrome.storage.local.get(['updateInfo'])).updateInfo;
+          if (!updateInfo || !updateInfo.updateAvailable) {
+            updateInfo = await checkForUpdates({ autoDownload: false });
+          }
+          if (!updateInfo || !updateInfo.updateAvailable) {
+            sendResponse({ success: true, upToDate: true, updateInfo });
+            return;
+          }
+
+          const result = await downloadUpdatePackage(updateInfo, { force: true });
+
+          // Prefer Chrome's native updater/install path when possible.
+          try {
+            if (chrome.runtime.requestUpdateCheck) {
+              chrome.runtime.requestUpdateCheck((status) => {
+                if (status === 'update_available') {
+                  // onUpdateAvailable listener will reload/install
+                }
+              });
+            }
+          } catch (e) {}
+
+          sendResponse({ success: true, updateInfo, download: result });
         } catch (err) {
           sendResponse({ success: false, error: err.message });
         }

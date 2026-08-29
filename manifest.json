@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Instagram DM Translator",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Real-time automatic translation for Instagram direct messages between English and Polish with live statistics and zero configuration.",
   "permissions": [
     "activeTab",
     "storage",
     "scripting",
-    "alarms"
+    "alarms",
+    "downloads",
+    "notifications"
   ],
   "host_permissions": [
     "*://*.instagram.com/*",
@@ -18,7 +20,9 @@
     "https://api-free.deepl.com/*",
     "https://api.deepl.com/*",
     "https://api.github.com/*",
-    "https://github.com/*"
+    "https://github.com/*",
+    "https://objects.githubusercontent.com/*",
+    "https://raw.githubusercontent.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -53,5 +57,6 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "update_url": "https://raw.githubusercontent.com/syrex1013/instatrans/main/updates.xml"
 }
