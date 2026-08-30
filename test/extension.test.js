@@ -170,11 +170,76 @@ async function runTests() {
   assert(Translator.isPolish('Hello, how are you?') === false, 'isPolish rejects English');
   assert(Translator.isEnglish('Hello, how are you?') === true, 'isEnglish recognizes English sentence');
 
+  // Mis-punctuated / wrongly formatted chat must normalize before translate
+  assert(
+    Translator.normalizeForTranslation('Ja lubie jezdzic samochodem.Lubie jesc grzyby') ===
+      'Ja lubie jezdzic samochodem. Lubie jesc grzyby',
+    'normalizeForTranslation inserts space after period before next sentence'
+  );
+  assert(
+    Translator.normalizeForTranslation('Cześć!Jak się masz?Dobrze.') ===
+      'Cześć! Jak się masz? Dobrze.',
+    'normalizeForTranslation inserts space after ! and ? before next sentence'
+  );
+  assert(
+    Translator.normalizeForTranslation('Dzięki za wiadomość.napisz później') ===
+      'Dzięki za wiadomość. napisz później',
+    'normalizeForTranslation inserts space before lowercase next sentence'
+  );
+  assert(
+    Translator.normalizeForTranslation('Cześć!jak się masz') === 'Cześć! jak się masz',
+    'normalizeForTranslation inserts space after ! before lowercase'
+  );
+  assert(
+    Translator.normalizeForTranslation('Super...Widzimy się jutro') === 'Super... Widzimy się jutro',
+    'normalizeForTranslation handles ellipsis glued to next sentence'
+  );
+  assert(
+    Translator.normalizeForTranslation('Ok.dobrze.super') === 'Ok. dobrze. super',
+    'normalizeForTranslation splits multiple glued lowercase sentences'
+  );
+  assert(
+    Translator.normalizeForTranslation('Lubie pizza,lubie pasta') === 'Lubie pizza, lubie pasta',
+    'normalizeForTranslation inserts space after comma before letter'
+  );
+  assert(
+    Translator.normalizeForTranslation('Jestem na lotnisku .Zaraz napisze') ===
+      'Jestem na lotnisku. Zaraz napisze',
+    'normalizeForTranslation removes space before punctuation'
+  );
+  assert(
+    Translator.normalizeForTranslation('Price is 3.14 today') === 'Price is 3.14 today',
+    'normalizeForTranslation leaves decimals alone'
+  );
+  assert(
+    Translator.normalizeForTranslation('see example.com/page') === 'see example.com/page',
+    'normalizeForTranslation leaves lowercase domains alone'
+  );
+  assert(
+    Translator.normalizeForTranslation('www.google.com jest ok.Lubie net') ===
+      'www.google.com jest ok. Lubie net',
+    'normalizeForTranslation keeps hostnames intact'
+  );
+  assert(
+    Translator.isPolish('Ja lubie jezdzic samochodem.Lubie jesc grzyby') === true,
+    'isPolish recognizes undiacritic glued Polish chat'
+  );
+  assert(
+    Translator.isPolish('Lubie pizza,lubie pasta') === true,
+    'isPolish recognizes lubie without diacritics'
+  );
+
   Translator.clearTranslationCache();
   
   const outgoingRewrite = await Translator.translate('co tam u ciebie sluchac?', 'PL', 'EN');
   assert(typeof outgoingRewrite === 'string' && outgoingRewrite.length > 0, `Outgoing rewrite PL->EN: "co tam u ciebie sluchac?" → "${outgoingRewrite}"`);
 
+  const gluedPl = 'Ja lubię jeździć samochodem.Lubię jeść grzyby';
+  const gluedEn = await Translator.translate(gluedPl, 'PL', 'EN');
+  assert(typeof gluedEn === 'string' && gluedEn.length > 0, `Glued-sentence PL->EN returns text: "${gluedEn}"`);
+  assert(!/[ąćęłńóśźż]/i.test(gluedEn), `Glued-sentence translation is English-only (no Polish chars): "${gluedEn}"`);
+  assert(!/\blubi[eę]\b/i.test(gluedEn), `Glued-sentence translation does not retain Polish word lubie: "${gluedEn}"`);
+  assert(!/\bje[sś][cć]\b/i.test(gluedEn), `Glued-sentence translation does not retain Polish word jesc: "${gluedEn}"`);
   const freeEnToPl = await Translator.translateFree('Hello, how are you?', 'EN', 'PL');
   assert(typeof freeEnToPl === 'string' && freeEnToPl.length > 0, `translateFree EN->PL returns: "${freeEnToPl}"`);
 

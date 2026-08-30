@@ -1,6 +1,6 @@
 {
   "name": "instagram-dm-translator",
-  "version": "1.2.1",
+  "version": "1.2.6",
   "description": "Real-time automatic translation for Instagram direct messages between English and Polish with live statistics and zero configuration.",
   "scripts": {
     "test": "node test/run-all-tests.js",

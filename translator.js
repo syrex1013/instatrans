@@ -30,18 +30,45 @@ const POLISH_COMMON_WORDS = new Set([
   'lotnisko', 'lotnisku', 'domu', 'pracy', 'zrobić', 'zrobic', 'robisz', 'zrobione',
   'widzimy', 'zaraz', 'trochę', 'troche', 'później', 'pozniej', 'napisz', 'napiszę',
   'napisze', 'będziesz', 'bedziesz', 'muszę', 'musze', 'chcesz', 'widziałem', 'widzialem',
-  'słuchać', 'sluchac', 'wiesz', 'wiedzieć', 'co'
+  'słuchać', 'sluchac', 'wiesz', 'wiedzieć', 'co', 'ja', 'lubie', 'lubię', 'jesc', 'jeść',
+  'grzyby', 'grzyb', 'samochodem', 'samochod', 'samochód', 'jezdzic', 'jeździc', 'jeździć',
+  'pizza', 'pasta', 'matematyke', 'matematykę'
 ]);
 
 /**
- * Normalizes text for optimal machine translation quality:
- * Preserves clean spacing around punctuation and emojis.
+ * Normalizes messy chat punctuation before translation:
+ * - collapses odd whitespace
+ * - removes spaces before punctuation
+ * - inserts missing spaces after .!?…/, when a word follows
+ * - keeps decimals and hostnames (example.com, www.google.com) intact
  */
+const HOST_TLDS = /^(com|org|net|edu|gov|pl|uk|io|co|me|tv|app|dev|ai|info|biz|xyz|online|site)(?=$|[\/?#])/i;
+
 function normalizeForTranslation(text) {
   if (!text || typeof text !== 'string') return '';
-  return text
+
+  let s = text
     .trim()
-    .replace(/[\s\u202F\u00A0]+/g, ' ');
+    .replace(/[\s\u202F\u00A0]+/g, ' ')
+    .replace(/\s+([.!?…,;:])/g, '$1');
+
+  s = s.replace(/([.!?…]+)(\p{L}+)/gu, (full, punct, word, offset, str) => {
+    if (/\p{Lu}/u.test(word[0])) return `${punct} ${word}`;
+    if (/[!?…]/.test(punct)) return `${punct} ${word}`;
+    if (HOST_TLDS.test(word)) return full;
+    const after = str.slice(offset + full.length);
+    // hostname.tld (e.g. google.com) — do not split the label before the TLD
+    if (/^\.(com|org|net|edu|gov|pl|uk|io|co|me|tv|app|dev|ai|info|biz|xyz|online|site)(?=$|[\/?#\s.,!?;:])/i.test(after)) {
+      return full;
+    }
+    if (word.length === 1) return full;
+    return `${punct} ${word}`;
+  });
+
+  return s
+    .replace(/,(?=\p{L})/gu, ', ')
+    .replace(/[\s\u202F\u00A0]+/g, ' ')
+    .trim();
 }
 
 /**
