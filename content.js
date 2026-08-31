@@ -14,7 +14,25 @@
   }
   window.__IG_TRANSLATOR_INITIALIZED__ = true;
 
-  console.log('[Instagram DM Translator] Initializing CORS-free live message translator...');
+  const LOG_PREFIX = '[Instagram DM Translator]';
+
+  function logDebug(message, ...args) {
+    console.log(`${LOG_PREFIX} ${message}`, ...args);
+  }
+
+  function logInfo(message, ...args) {
+    console.info(`${LOG_PREFIX} ${message}`, ...args);
+  }
+
+  function logWarn(message, ...args) {
+    console.warn(`${LOG_PREFIX} ${message}`, ...args);
+  }
+
+  function logError(message, ...args) {
+    console.error(`${LOG_PREFIX} ${message}`, ...args);
+  }
+
+  logInfo('Initializing CORS-free live message translator (v1.2.7)...');
 
   // State
   let settings = {
@@ -134,8 +152,8 @@
     const trimmed = text.trim();
     if (trimmed.length < 2) return true;
 
-    // Reject pure emojis / symbols / punctuation
-    const withoutEmojis = trimmed.replace(/[\p{Emoji}\p{Symbol}\p{Punctuation}\s]/gu, '');
+    // Reject pure emojis / symbols / punctuation / numbers without letters
+    const withoutEmojis = trimmed.replace(/[\p{Emoji}\p{Symbol}\p{Punctuation}\s\d]/gu, '');
     if (withoutEmojis.length === 0) return true;
 
     const norm = trimmed.replace(/[\s\u202F\u00A0]+/g, ' ');
@@ -164,6 +182,14 @@
       return true;
     }
 
+    // Status indicators & reply headers
+    if (/^(active\s+(now|\d+\s*\w+\s+ago)|aktywny(\(a\))?\s+(teraz|\d+\s*\w+\s+temu)|seen|wyświetlono)$/i.test(trimmed)) {
+      return true;
+    }
+    if (/^(replying to|odpowiedź dla|odpowiedź na|replied to|odpowiedział[a-z]* na)\s+.*$/i.test(trimmed)) {
+      return true;
+    }
+
     // UI tab names, placeholders, labels
     if (/^(Primary|General|Requests(\s*\(\d+\))?|Podstawowy|Ogólny|Zapytania(\s*\(\d+\))?|Zapytanie|Search|Szukaj|Your note|Twoja notatka|Messages|Wiadomości|Chats|Czaty|Active now|Aktywny teraz|Seen|Wyświetlono|Current obsession\.\.\.)$/i.test(trimmed)) {
       return true;
@@ -186,7 +212,12 @@
     }
 
     // 3. Exclude interactive buttons, links, profile links, and avatars
-    if (element.closest('a, button, input, textarea, [role="button"], [aria-label*="profile" i], [aria-label*="profil" i]')) {
+    if (element.closest('button, input, textarea, [aria-label*="profile" i], [aria-label*="profil" i]')) {
+      return true;
+    }
+
+    // 4. Exclude sidebar conversation thread list if present
+    if (element.closest('[data-pagelet="IGDThreadList"]')) {
       return true;
     }
 
@@ -219,7 +250,7 @@
         }
       }
     } catch (e) {
-      console.warn('[Instagram DM Translator] Background translation proxy error:', e);
+      logWarn('Background translation proxy error:', e);
     }
 
     // 2. Local fallback if extension runtime message port is temporarily disconnected
@@ -231,7 +262,7 @@
           : await Translator.translate(text, sourceLang, targetLang, settings.deeplApiKey, settings.provider);
         if (result) return result;
       } catch (err) {
-        console.error('[Instagram DM Translator] In-page translation error:', err);
+        logError('In-page translation error:', err);
       }
     }
 
@@ -242,39 +273,155 @@
   // 5. Genuine Message Bubble Detection & Real-Time Translation
   // ==========================================================================
 
-  function getElementTextFast(element) {
+  function isEmojiImage(img) {
+    if (!img || img.tagName !== 'IMG') return false;
+    const src = img.getAttribute('src') || '';
+    const alt = img.getAttribute('alt') || '';
+
+    // 1. Emoji CDN source pattern
+    if (src.includes('emoji.php') || src.includes('/emoji/') || src.includes('images/emoji')) {
+      return true;
+    }
+
+    // 2. Alt attribute contains unicode emoji and image is icon-sized (<= 32px)
+    const isEmojiAlt = alt && alt.length <= 8 && /^[\p{Emoji}\p{Symbol}\p{Punctuation}\s]+$/u.test(alt);
+    const w = parseInt(img.getAttribute('width') || (img.style && img.style.width) || '0', 10);
+    const h = parseInt(img.getAttribute('height') || (img.style && img.style.height) || '0', 10);
+    const isIconSized = (w > 0 && w <= 32) || (h > 0 && h <= 32);
+
+    return !!(isEmojiAlt && (isIconSized || !w));
+  }
+
+  function extractMessageText(element) {
     if (!element) return '';
+
     if (element.classList && (
       element.classList.contains('ig-translator-message-box') ||
-      element.classList.contains('ig-translator-toggle-wrapper')
+      element.classList.contains('ig-translator-toggle-wrapper') ||
+      element.classList.contains('ig-translator-toast')
     )) {
       return '';
     }
-    return (element.textContent || '').trim();
+
+    let text = '';
+    const walk = (node) => {
+      if (!node) return;
+      if (node.nodeType === Node.TEXT_NODE) {
+        text += node.nodeValue;
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node;
+        if (el.classList && (
+          el.classList.contains('ig-translator-message-box') ||
+          el.classList.contains('ig-translator-toggle-wrapper') ||
+          el.classList.contains('ig-translator-toast')
+        )) {
+          return;
+        }
+        // Skip reaction badges / pills
+        if (el.getAttribute('role') === 'button' && (el.getAttribute('aria-label') || '').toLowerCase().includes('reaction')) {
+          return;
+        }
+        // If it is an emoji <img>
+        if (el.tagName === 'IMG') {
+          if (isEmojiImage(el)) {
+            const alt = el.getAttribute('alt');
+            if (alt) text += alt;
+          }
+          return;
+        }
+        // If line break
+        if (el.tagName === 'BR') {
+          text += '\n';
+          return;
+        }
+        const children = el.childNodes;
+        for (let i = 0; i < children.length; i++) {
+          walk(children[i]);
+        }
+      }
+    };
+
+    walk(element);
+    return text.trim();
   }
 
   function isOutgoingBubble(element) {
     if (!element) return false;
     let current = element;
     while (current && current !== document.body) {
-      const style = window.getComputedStyle(current);
-      if (style.justifyContent === 'flex-end' || style.alignSelf === 'flex-end') {
+      const aria = (current.getAttribute('aria-label') || '').toLowerCase();
+      if (aria.includes('you sent') || aria.includes('sent by you') || aria.includes('wysłano przez ciebie') || aria.includes('twoja wiadomość')) {
         return true;
       }
-      const bg = style.backgroundColor;
-      if (bg && (bg.includes('rgb(55, 151, 240)') || bg.includes('rgb(0, 149, 246)') || bg.includes('rgb(64, 93, 230)'))) {
-        return true;
+      const style = window.getComputedStyle ? window.getComputedStyle(current) : null;
+      if (style) {
+        if (style.justifyContent === 'flex-end' || style.alignSelf === 'flex-end' || style.alignItems === 'flex-end') {
+          return true;
+        }
+        const bg = style.backgroundColor;
+        if (bg && (bg.includes('rgb(55, 151, 240)') || bg.includes('rgb(0, 149, 246)') || bg.includes('rgb(64, 93, 230)'))) {
+          return true;
+        }
       }
       current = current.parentElement;
     }
     return false;
   }
 
+  function findMessageBubbleAnchor(textElement) {
+    if (!textElement) return null;
+
+    let anchor = textElement;
+    let parent = anchor.parentElement;
+
+    while (parent && (typeof document === 'undefined' || parent !== document.body)) {
+      // If parent is a structural message bubble or row container, stop
+      const role = parent.getAttribute('role');
+      if (role === 'presentation' || role === 'row' || role === 'listitem' || role === 'gridcell' || role === 'none') {
+        break;
+      }
+
+      // Walk up while parent is an inline text wrapper or single-child container
+      const isInlineWrapper = parent.getAttribute('dir') === 'auto' || 
+                              (parent.children && parent.children.length === 1);
+      if (isInlineWrapper) {
+        anchor = parent;
+        parent = anchor.parentElement;
+      } else {
+        break;
+      }
+    }
+
+    return {
+      anchorElement: anchor,
+      parentElement: anchor.parentElement || textElement.parentElement
+    };
+  }
+
+  function createTranslationBox(translatedText, isOutgoing) {
+    const translationBox = document.createElement('div');
+    translationBox.className = `ig-translator-message-box ${isOutgoing ? 'ig-outgoing' : 'ig-incoming'}`;
+    translationBox.dataset.igTranslated = 'true';
+
+    const badge = document.createElement('span');
+    badge.className = 'ig-translator-badge';
+    badge.innerHTML = '<svg class="ig-translator-flag-svg" viewBox="0 0 640 480" width="13" height="9.5" aria-hidden="true"><g fill-rule="evenodd"><path fill="#ffffff" d="M640 0H0v240h640z"/><path fill="#dc143c" d="M640 240H0v240h640z"/></g></svg>PL:';
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'ig-translator-translated-text';
+    textSpan.textContent = translatedText;
+
+    translationBox.appendChild(badge);
+    translationBox.appendChild(textSpan);
+    return translationBox;
+  }
+
   async function processMessageElement(element) {
     if (!settings.enabled || !settings.autoTranslateIncoming) return;
-    if (!element) return;
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return;
 
-    if (element.nodeType !== Node.ELEMENT_NODE) return;
+    // Skip already processed elements
+    if (processedElements.has(element) || element.dataset.igTranslated === 'true') return;
 
     // 1. MUST NOT BE in sidebar, header, notes, or composer
     if (isNonChatContainer(element)) {
@@ -283,20 +430,29 @@
       return;
     }
 
-    const parent = element.parentElement;
-    if (!parent) return;
-
-    // If parent already contains a rendered translation box, mark done and return
-    if (parent.querySelector('.ig-translator-message-box')) {
+    // Skip if an ancestor or this element already has a translation box
+    if (element.closest('.ig-translator-message-box') || element.querySelector('.ig-translator-message-box')) {
       processedElements.add(element);
       element.dataset.igTranslated = 'true';
       return;
     }
 
-    const text = getElementTextFast(element);
-    if (!text || text.length < 2 || text.length > 2500) return;
+    // Check if element has a child [dir="auto"] that contains the same message
+    // If so, skip the outer wrapper and let the child leaf element be processed
+    const childDir = element.querySelector('div[dir="auto"], span[dir="auto"], p[dir="auto"]');
+    if (childDir && childDir !== element) {
+      const childText = extractMessageText(childDir);
+      const parentText = extractMessageText(element);
+      if (childText && childText === parentText) {
+        return;
+      }
+    }
+
+    const text = extractMessageText(element);
+    if (!text || text.length < 2 || text.length > 3000) return;
 
     if (isNonMessageText(text)) {
+      logDebug(`Skipping non-message text: "${text.slice(0, 35)}${text.length > 35 ? '...' : ''}"`);
       processedElements.add(element);
       element.dataset.igTranslated = 'true';
       return;
@@ -308,6 +464,7 @@
       /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(text);
 
     if (isPol) {
+      logDebug(`Skipping Polish message: "${text.slice(0, 35)}${text.length > 35 ? '...' : ''}"`);
       processedElements.add(element);
       element.dataset.igTranslated = 'true';
       return;
@@ -317,43 +474,44 @@
     if (inFlightTranslations.has(text)) return;
     inFlightTranslations.add(text);
 
+    logDebug(`🌐 Requesting translation [EN -> PL]: "${text.slice(0, 45)}${text.length > 45 ? '...' : ''}"`);
+
     try {
+      const startTime = Date.now();
       const translated = await translateText(text, 'EN', 'PL', false);
       inFlightTranslations.delete(text);
 
       if (translated && translated.trim() && translated.trim().toLowerCase() !== text.toLowerCase()) {
-        if (!element.isConnected || !parent.isConnected) return;
-        if (parent.querySelector('.ig-translator-message-box')) return;
+        const anchorInfo = findMessageBubbleAnchor(element);
+        if (!anchorInfo || !anchorInfo.anchorElement || !anchorInfo.parentElement) return;
 
-        const isOutgoing = isOutgoingBubble(element);
+        const { anchorElement, parentElement } = anchorInfo;
 
-        const translationBox = document.createElement('div');
-        translationBox.className = `ig-translator-message-box ${isOutgoing ? 'ig-outgoing' : 'ig-incoming'}`;
-        
-        const badge = document.createElement('span');
-        badge.className = 'ig-translator-badge';
-        badge.innerHTML = '<svg class="ig-translator-flag-svg" viewBox="0 0 640 480" width="13" height="9.5" aria-hidden="true"><g fill-rule="evenodd"><path fill="#ffffff" d="M640 0H0v240h640z"/><path fill="#dc143c" d="M640 240H0v240h640z"/></g></svg>PL:';
-        
-        const textSpan = document.createElement('span');
-        textSpan.className = 'ig-translator-translated-text';
-        textSpan.textContent = translated;
+        if (!element.isConnected || !parentElement.isConnected) return;
+        if (parentElement.querySelector('.ig-translator-message-box')) return;
 
-        translationBox.appendChild(badge);
-        translationBox.appendChild(textSpan);
+        const isOutgoing = isOutgoingBubble(anchorElement);
+        const translationBox = createTranslationBox(translated.trim(), isOutgoing);
 
-        if (element.nextSibling) {
-          parent.insertBefore(translationBox, element.nextSibling);
+        if (anchorElement.nextSibling) {
+          parentElement.insertBefore(translationBox, anchorElement.nextSibling);
         } else {
-          parent.appendChild(translationBox);
+          parentElement.appendChild(translationBox);
         }
 
-        // Only mark successfully completed when the box is attached to DOM
         processedElements.add(element);
+        processedElements.add(anchorElement);
         element.dataset.igTranslated = 'true';
+        anchorElement.dataset.igTranslated = 'true';
+
+        const elapsed = Date.now() - startTime;
+        logDebug(`✨ Translated [EN -> PL] (${elapsed}ms): "${text.slice(0, 30)}..." → "${translated.trim().slice(0, 30)}..."`);
+      } else {
+        logWarn(`Translation returned empty/same for: "${text.slice(0, 35)}..."`);
       }
     } catch (err) {
       inFlightTranslations.delete(text);
-      console.warn('[Instagram DM Translator] Error translating message bubble:', err);
+      logError('Error translating message bubble:', err);
     }
   }
 
@@ -361,21 +519,17 @@
     if (!rootElement || !settings.enabled || !settings.autoTranslateIncoming) return;
 
     if (rootElement.nodeType === Node.ELEMENT_NODE) {
-      const isCandidate = rootElement.matches && (rootElement.matches('div[dir="auto"], span[dir="auto"]'));
-      if (isCandidate && (rootElement.children.length === 0 || (rootElement.children.length === 1 && rootElement.firstElementChild.tagName === 'SPAN'))) {
+      if (rootElement.matches && rootElement.matches('div[dir="auto"], span[dir="auto"], p[dir="auto"]')) {
         processMessageElement(rootElement);
       }
     }
 
     const elements = rootElement.querySelectorAll ? 
-      rootElement.querySelectorAll('div[dir="auto"]:not([data-ig-translated]), span[dir="auto"]:not([data-ig-translated])') : 
+      rootElement.querySelectorAll('div[dir="auto"]:not([data-ig-translated]), span[dir="auto"]:not([data-ig-translated]), p[dir="auto"]:not([data-ig-translated])') : 
       [];
 
     for (let i = 0; i < elements.length; i++) {
-      const el = elements[i];
-      if (el.children.length === 0 || (el.children.length === 1 && el.firstElementChild.tagName === 'SPAN')) {
-        processMessageElement(el);
-      }
+      processMessageElement(elements[i]);
     }
   }
 
@@ -388,14 +542,19 @@
 
     isScanning = true;
     try {
-      const main = document.querySelector('div[role="main"]') || document.querySelector('main') || document.body;
-      const elements = main.querySelectorAll('div[dir="auto"]:not([data-ig-translated]), span[dir="auto"]:not([data-ig-translated])');
+      const main = document.querySelector('[data-pagelet="IGDMessageList"]') ||
+                   document.querySelector('div[role="main"]') || 
+                   document.querySelector('main') || 
+                   document.body;
+
+      const elements = main.querySelectorAll('div[dir="auto"]:not([data-ig-translated]), span[dir="auto"]:not([data-ig-translated]), p[dir="auto"]:not([data-ig-translated])');
+
+      if (elements.length > 0) {
+        logDebug(`🔍 Scanning chat messages: found ${elements.length} candidate element(s)`);
+      }
 
       for (let i = 0; i < elements.length; i++) {
-        const el = elements[i];
-        if (el.children.length === 0 || (el.children.length === 1 && el.firstElementChild.tagName === 'SPAN')) {
-          processMessageElement(el);
-        }
+        processMessageElement(elements[i]);
       }
     } finally {
       isScanning = false;
@@ -921,7 +1080,41 @@
       };
     }
 
-    console.log('[Instagram DM Translator] Live real-time translator running.');
+    // Expose interactive console debugging helpers
+    try {
+      window.__IG_TRANSLATOR__ = {
+        version: '1.2.7',
+        scan: () => {
+          logInfo('Manual message scan triggered from console.');
+          scanDirectMessages();
+        },
+        status: () => {
+          const main = document.querySelector('[data-pagelet="IGDMessageList"]') || document.querySelector('div[role="main"]') || document.body;
+          const totalCandidates = main.querySelectorAll('div[dir="auto"], span[dir="auto"]').length;
+          const translatedCount = document.querySelectorAll('.ig-translator-message-box').length;
+          console.table({
+            'Extension Enabled': settings.enabled,
+            'Provider': settings.provider,
+            'Auto Translate Incoming': settings.autoTranslateIncoming,
+            'Auto Translate Outgoing': settings.autoTranslateOutgoing,
+            'Grammar Fix Enabled': settings.grammarFixEnabled,
+            'Active Candidates in DOM': totalCandidates,
+            'Rendered Translation Boxes': translatedCount,
+            'In-Flight Requests': inFlightTranslations.size,
+            'Current URL': window.location.href
+          });
+          return 'Status printed above.';
+        },
+        translate: async (testText) => {
+          logInfo(`Testing manual translation for: "${testText}"`);
+          const result = await translateText(testText, 'EN', 'PL');
+          logInfo(`Test result: "${result}"`);
+          return result;
+        }
+      };
+    } catch (e) {}
+
+    logInfo('Live real-time translator running. Type __IG_TRANSLATOR__.status() in console for diagnostics.');
   }
 
   if (document.readyState === 'loading') {

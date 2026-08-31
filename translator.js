@@ -16,24 +16,127 @@ const memoryCache = new Map();
 const POLISH_CHARS_REGEX = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
 
 /**
- * Distinct Polish vocabulary for non-diacritic detection.
+ * High-Frequency English Character N-Grams (Bigrams & Trigrams)
  */
-const POLISH_COMMON_WORDS = new Set([
-  'cześć', 'czesc', 'się', 'sie', 'jak', 'tak', 'nie', 'jest', 'jestem', 'jesteś', 'jestes',
-  'będę', 'bede', 'będzie', 'bedzie', 'dla', 'mnie', 'ciebie', 'tobie', 'bardzo', 'dobrze',
-  'dzień', 'dzien', 'dobry', 'wieczór', 'wieczor', 'dziękuję', 'dziekuje', 'dzieki', 'dzięki',
-  'proszę', 'prosze', 'przepraszam', 'witam', 'hej', 'tam', 'gdzie', 'kiedy', 'dlaczego',
-  'kto', 'czy', 'ale', 'tylko', 'jeszcze', 'zawsze', 'nigdy', 'teraz', 'jutro', 'dzisiaj',
-  'wczoraj', 'mogę', 'moge', 'chcę', 'chce', 'masz', 'mamy', 'mają', 'maja', 'pa', 'nara',
-  'super', 'fajnie', 'fajnieee', 'fajny', 'fajna', 'spoko', 'wiadomość', 'wiadomosc',
-  'zdjęcia', 'zdjecia', 'zdjęcie', 'zdjecie', 'piękne', 'piekne', 'ładne', 'ladne',
-  'lotnisko', 'lotnisku', 'domu', 'pracy', 'zrobić', 'zrobic', 'robisz', 'zrobione',
-  'widzimy', 'zaraz', 'trochę', 'troche', 'później', 'pozniej', 'napisz', 'napiszę',
-  'napisze', 'będziesz', 'bedziesz', 'muszę', 'musze', 'chcesz', 'widziałem', 'widzialem',
-  'słuchać', 'sluchac', 'wiesz', 'wiedzieć', 'co', 'ja', 'lubie', 'lubię', 'jesc', 'jeść',
-  'grzyby', 'grzyb', 'samochodem', 'samochod', 'samochód', 'jezdzic', 'jeździc', 'jeździć',
-  'pizza', 'pasta', 'matematyke', 'matematykę'
+const EN_NGRAMS = new Set([
+  'th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd', 'ti', 'es', 'or', 'te', 'of', 'ed',
+  'is', 'it', 'al', 'ar', 'st', 'to', 'nt', 'ha', 'ou', 'ea', 'io', 'le', 've', 'co', 'me', 'de',
+  'hi', 'ri', 'ro', 'ic', 'ne', 'wa', 'wh', 'gh', 'yo', 'ou', 'wi', 'll', 'al', 'om', 'ur', 'fo',
+  'the', 'and', 'ing', 'ion', 'tio', 'ent', 'ati', 'for', 'her', 'ter', 'hat', 'tha', 'ere', 'ate',
+  'his', 'con', 'res', 'ver', 'all', 'ons', 'wit', 'ith', 'you', 'our', 'ted', 'est', 'com', 'are',
+  'pro', 'sta', 'eve', 'str', 'int', 'ive', 'whi', 'hil', 'day', 'tod', 'fam', 'wis', 'cou', 'oul',
+  'uld', 'the', 'giv', 'hug', 'hol', 'old', 'han', 'sit', 'gar', 'den', 'see', 'ple', 'eas', 'sor',
+  'wha', 'hat', 'whe', 'hen', 'how', 'why', 'can', 'wil', 'ill', 'wou', 'sho', 'tha', 'ank', 'nks'
 ]);
+
+/**
+ * High-Frequency Polish Character N-Grams (Bigrams & Trigrams - including undiacritized patterns)
+ */
+const PL_NGRAMS = new Set([
+  'ie', 'po', 'pr', 'rz', 'st', 'ze', 'na', 'wa', 'to', 'ko', 'wi', 'cz', 'sz', 'dz', 'ch', 'od',
+  'ni', 'zi', 'ci', 'si', 'em', 'am', 'ym', 'im', 'ej', 'aj', 'my', 'by', 'ty', 'ny', 'cy', 'ow',
+  'prz', 'nie', 'str', 'dzi', 'cie', 'zie', 'rze', 'sta', 'wie', 'pod', 'szc', 'cze', 'tak', 'jak',
+  'ale', 'jes', 'est', 'zar', 'tro', 'dob', 'pro', 'bar', 'dla', 'mni', 'wsz', 'szy', 'yst', 'stk',
+  'tko', 'por', 'zad', 'dku', 'nap', 'pis', 'isz', 'bed', 'edz', 'dom', 'omu', 'lot', 'nis', 'sku',
+  'rob', 'obi', 'byl', 'yla', 'lem', 'lam', 'smy', 'scie', 'ego', 'emu', 'ych', 'ich', 'sly', 'cha',
+  'lub', 'ubi', 'bie', 'jes', 'esc', 'sci', 'aut', 'sam', 'och', 'hod', 'ode', 'dem', 'grz', 'zyb'
+]);
+
+/**
+ * Structural function markers (articles, prepositions, auxiliary verbs, pronouns)
+ */
+const EN_FUNCTION_PATTERNS = /\b(the|is|are|was|were|have|has|had|do|does|did|will|would|can|could|should|with|from|this|that|these|those|what|where|when|who|how|why|and|or|but|if|you|your|they|their|our|my|me|we|us|he|she|it|its|in|on|at|to|for|of|by|about|like|just|been|more|some|out|so|no|not|now|very|day|today|good|great|thanks|thank|hello|hi|hey|please|sorry|love|wish|here|there|time|see|know|think|want|going|come|back|ok|okay)\b/i;
+
+const PL_FUNCTION_PATTERNS = /\b(w|we|z|ze|do|na|o|po|za|od|dla|ku|nad|pod|przed|bez|nie|tak|jak|co|kto|gdzie|kiedy|dlaczego|czy|ale|oraz|lub|albo|ani|czyli|wiec|więc|tylko|juz|już|jeszcze|teraz|zaraz|dzis|dziś|dzisiaj|jutro|wczoraj|ja|ty|on|ona|ono|my|wy|oni|one|mnie|ciebie|tobie|nas|was|ich|jego|jej|moj|mój|twoj|twój|nasz|wasz|jest|jestem|jestes|jesteś|sa|są|byl|był|byla|była|bede|będę|bedzie|będzie|moge|mogę|chce|chcę|mam|masz|ma|mamy|maja|mają|bardzo|dobrze|prosze|proszę|dziekuje|dziękuję|dzieki|dzięki|przepraszam|czesc|cześć|siema|witam|hej|nara|pa|spoko|fajnie|lubie|lubię|jesc|jeść|grzyby|samochod|samochód|jezdzic|jeździć)\b/i;
+
+/**
+ * Statistical Language Scorer: Evaluates English vs Polish likelihood based on n-gram distribution,
+ * consonant clusters, morphological patterns, and letter frequencies.
+ */
+function scoreLanguage(text) {
+  if (!text || typeof text !== 'string') return { en: 0, pl: 0 };
+  const clean = text.trim();
+  if (!clean) return { en: 0, pl: 0 };
+
+  // Polish diacritics are conclusive evidence of Polish
+  if (POLISH_CHARS_REGEX.test(clean)) {
+    return { en: 0, pl: 999 };
+  }
+
+  const norm = clean.toLowerCase().replace(/[^\p{L}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const words = norm.split(' ').filter(Boolean);
+  if (words.length === 0) return { en: 0, pl: 0 };
+
+  let enScore = 0;
+  let plScore = 0;
+
+  // Syntactic function markers
+  for (const w of words) {
+    if (EN_FUNCTION_PATTERNS.test(w)) enScore += 5;
+    if (PL_FUNCTION_PATTERNS.test(w)) plScore += 5;
+  }
+
+  // N-gram frequency evaluation
+  for (const word of words) {
+    if (word.length >= 2) {
+      for (let i = 0; i <= word.length - 2; i++) {
+        const bg = word.slice(i, i + 2);
+        if (EN_NGRAMS.has(bg)) enScore += 1;
+        if (PL_NGRAMS.has(bg)) plScore += 1;
+      }
+      for (let i = 0; i <= word.length - 3; i++) {
+        const tg = word.slice(i, i + 3);
+        if (EN_NGRAMS.has(tg)) enScore += 2;
+        if (PL_NGRAMS.has(tg)) plScore += 2;
+      }
+    }
+  }
+
+  // Characteristic consonant clusters
+  const plClusters = (norm.match(/(?:sz|cz|rz|dz|ch|wsz|prz|strz|szcz)/g) || []).length;
+  plScore += plClusters * 3;
+
+  const enClusters = (norm.match(/(?:th|wh|ph|sh|ea|ee|ou|oo|igh|tion|ing)/g) || []).length;
+  enScore += enClusters * 3;
+
+  // Non-native Polish characters (v, x, q)
+  const foreignLetters = (norm.match(/[vxq]/g) || []).length;
+  enScore += foreignLetters * 3.5;
+
+  return { en: enScore, pl: plScore };
+}
+
+/**
+ * Detects if text is Polish using statistical n-grams and morphological patterns.
+ */
+function isPolish(text) {
+  if (!text || typeof text !== 'string') return false;
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+
+  if (POLISH_CHARS_REGEX.test(trimmed)) {
+    return true;
+  }
+
+  const scores = scoreLanguage(trimmed);
+  return scores.pl > scores.en && scores.pl >= 3;
+}
+
+/**
+ * Detects if text is English using statistical n-grams and morphological patterns.
+ */
+function isEnglish(text) {
+  if (!text || typeof text !== 'string') return false;
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+
+  if (POLISH_CHARS_REGEX.test(trimmed)) {
+    return false;
+  }
+
+  const scores = scoreLanguage(trimmed);
+  return scores.en >= scores.pl;
+}
 
 /**
  * Normalizes messy chat punctuation before translation:
@@ -70,51 +173,6 @@ function normalizeForTranslation(text) {
     .replace(/[\s\u202F\u00A0]+/g, ' ')
     .trim();
 }
-
-/**
- * Detects if text is Polish.
- */
-function isPolish(text) {
-  if (!text || typeof text !== 'string') return false;
-  const trimmed = text.trim();
-  if (!trimmed) return false;
-
-  if (POLISH_CHARS_REGEX.test(trimmed)) {
-    return true;
-  }
-
-  const words = trimmed.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
-  if (words.length === 0) return false;
-
-  let polishWordCount = 0;
-  for (const word of words) {
-    if (POLISH_COMMON_WORDS.has(word)) {
-      polishWordCount++;
-    }
-  }
-
-  if (words.length <= 3) {
-    return polishWordCount >= 1;
-  }
-
-  return polishWordCount >= 2 || (polishWordCount / words.length >= 0.2);
-}
-
-/**
- * Detects if text is English.
- */
-function isEnglish(text) {
-  if (!text || typeof text !== 'string') return false;
-  const trimmed = text.trim();
-  if (!trimmed) return false;
-
-  if (POLISH_CHARS_REGEX.test(trimmed)) {
-    return false;
-  }
-
-  return !isPolish(trimmed);
-}
-
 function evictOldestCacheEntries(maxSize = 1000) {
   if (memoryCache.size > maxSize) {
     const keysToDelete = Array.from(memoryCache.keys()).slice(0, 200);
@@ -407,6 +465,7 @@ const Translator = {
   toLanguageToolCode,
   isPolish,
   isEnglish,
+  scoreLanguage,
   getDeepLEndpoint,
   clearTranslationCache,
   translationCache: memoryCache,
